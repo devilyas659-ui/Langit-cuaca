@@ -1,0 +1,10 @@
+{
+  "name": "Langit",
+  "description": "Aplikasi cuaca bergaya iOS terbaru dengan hitung mundur waktu mulai hujan akurat, radar presipitasi, jam digital iOS, dan widget layar kunci serta StandBy.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
