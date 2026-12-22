@@ -63,8 +63,8 @@ import {
   RELEASE_DATE_ISO,
 } from './components/MaintenanceScreen';
 
-// Set true to re-enable standby maintenance screen until 27 Desember 2026.
-const MAINTENANCE_MODE = false;
+// Set false to open immediately before 27 Desember 2026.
+const MAINTENANCE_MODE = true;
 const RELEASE_EPOCH_MS = Date.parse(RELEASE_DATE_ISO);
 
 const STORAGE_CITIES_KEY = 'langit_saved_cities_v1';
