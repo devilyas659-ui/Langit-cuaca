@@ -3,7 +3,7 @@ import { Check, Copy, Link2, MessageCircle, Share2, X } from 'lucide-react';
 import type { CityLocation, RainCountdownInfo, WeatherDataset } from '../types/weather';
 
 const CREATOR_NAME = 'devafanky';
-const PUBLIC_APP_URL = 'https://6b2a28b91668d91749510bfe--precious-buttercream-49c9be.netlify.app';
+const PUBLIC_APP_URL = 'https://precious-buttercream-49c9be.netlify.app';
 
 interface ShareModalProps {
   open: boolean;

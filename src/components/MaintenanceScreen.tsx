@@ -12,7 +12,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 export const RELEASE_DATE_ISO = '2026-12-27T00:00:00+07:00';
 const RELEASE_EPOCH_MS = Date.parse(RELEASE_DATE_ISO);
 const CREATOR_NAME = 'devafanky';
-const PUBLIC_APP_URL = 'https://6b2a28b91668d91749510bfe--precious-buttercream-49c9be.netlify.app';
+const PUBLIC_APP_URL = 'https://precious-buttercream-49c9be.netlify.app';
 
 interface MaintenanceScreenProps {
   onOwnerPreview: () => void;
