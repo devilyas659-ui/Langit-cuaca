@@ -10,12 +10,14 @@ interface LoginScreenProps {
   isAdminMode?: boolean;
   externalNotice?: string | null;
   onCancelAdminMode?: () => void;
+  onContinueAsGuest?: () => void;
 }
 
 export function LoginScreen({
   isAdminMode = false,
   externalNotice = null,
   onCancelAdminMode,
+  onContinueAsGuest,
 }: LoginScreenProps) {
   const nowEpochMs = useNow();
   const [signingIn, setSigningIn] = useState(false);
@@ -28,8 +30,19 @@ export function LoginScreen({
   const handleGoogleLogin = async () => {
     setSigningIn(true);
     setErrorMsg(null);
+    const attemptSignIn = () => signInWithPopup(auth, googleProvider);
     try {
-      await signInWithPopup(auth, googleProvider);
+      try {
+        await attemptSignIn();
+      } catch (firstErr) {
+        const firstCode = (firstErr as { code?: string })?.code ?? '';
+        if (firstCode === 'auth/network-request-failed') {
+          await new Promise((resolve) => window.setTimeout(resolve, 600));
+          await attemptSignIn();
+        } else {
+          throw firstErr;
+        }
+      }
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
       const host = typeof window !== 'undefined' ? window.location.hostname : '';
@@ -43,7 +56,9 @@ export function LoginScreen({
           `Domain belum diizinkan di Firebase (${host}). Tambahkan domain ini di Firebase Console → Authentication → Settings → Authorized domains.`
         );
       } else if (code === 'auth/network-request-failed') {
-        setErrorMsg('Koneksi ke Google/Firebase terputus. Periksa internet lalu coba lagi.');
+        setErrorMsg(
+          'Koneksi ke server Google terputus (auth/network-request-failed). Periksa internet, matikan ad-blocker/VPN sementara, lalu coba klik Masuk lagi.'
+        );
       } else if (code === 'auth/operation-not-allowed') {
         setErrorMsg('Login Google belum diaktifkan di Firebase Authentication.');
       } else {
@@ -158,6 +173,16 @@ export function LoginScreen({
             >
               {errorMsg || externalNotice}
             </p>
+          )}
+
+          {!isAdminMode && onContinueAsGuest && (
+            <button
+              type="button"
+              onClick={onContinueAsGuest}
+              className="mt-3 flex min-h-[44px] w-full items-center justify-center rounded-2xl border border-white/18 bg-white/8 px-4 text-xs font-semibold text-white/90 transition hover:bg-white/15"
+            >
+              Lanjut tanpa Login (Mode Tamu)
+            </button>
           )}
 
           {isAdminMode && onCancelAdminMode && (

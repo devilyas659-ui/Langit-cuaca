@@ -150,6 +150,7 @@ export default function App() {
 
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminReady, setAdminReady] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
@@ -353,12 +354,12 @@ export default function App() {
 
   // Debounced sync of user preferences (clock settings + selected city) to Firestore
   useEffect(() => {
-    if (!user || !cloudHydratedRef.current) return;
+    if (!user || !cloudHydratedRef.current || isBlocked) return;
     const t = window.setTimeout(() => {
       saveUserPreferences(user.uid, selectedCity.id, clockSettings).catch(() => {});
     }, 1000);
     return () => window.clearTimeout(t);
-  }, [user, selectedCity.id, clockSettings]);
+  }, [user, isBlocked, selectedCity.id, clockSettings]);
 
   // Global alarm checker against live auto-synced clock
   useEffect(() => {
@@ -614,8 +615,8 @@ export default function App() {
     );
   }
 
-  // Secure Google login gate
-  if (!user) {
+  // Secure Google login gate (with optional Guest Mode for public features)
+  if (!user && !guestMode) {
     return (
       <LoginScreen
         isAdminMode={adminLoginMode}
@@ -625,12 +626,28 @@ export default function App() {
           setOwnerPreview(false);
           setAuthNotice(null);
         }}
+        onContinueAsGuest={
+          !effectiveMaintenance ? () => setGuestMode(true) : undefined
+        }
+      />
+    );
+  }
+
+  // If guest user hits maintenance mode remotely, keep them on standby screen
+  if (effectiveMaintenance && !user && !ownerPreview) {
+    return (
+      <MaintenanceScreen
+        customMessage={hasRemoteConfig ? appConfig.maintenanceMessage : undefined}
+        onOwnerPreview={() => {
+          setOwnerPreview(true);
+          setAdminLoginMode(true);
+        }}
       />
     );
   }
 
   // If non-admin tried entering via Admin Login during maintenance, show clear notice
-  if (effectiveMaintenance && !isAdmin && adminLoginMode) {
+  if (user && effectiveMaintenance && !isAdmin && adminLoginMode) {
     return (
       <LoginScreen
         isAdminMode={true}
@@ -739,7 +756,7 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'admin' && isAdmin ? (
+        {activeTab === 'admin' && isAdmin && user ? (
           <AdminDashboardView
             currentUser={user}
             appConfig={appConfig}
@@ -886,17 +903,36 @@ export default function App() {
             )}
             <span aria-hidden="true" className="hidden text-white/25 sm:inline">·</span>
             <div className="flex items-center gap-2.5">
-              <span className="max-w-[160px] truncate text-white/75">
-                {user.displayName || user.email}
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex min-h-[36px] items-center gap-1 text-rose-200 transition hover:text-rose-100 whitespace-nowrap"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Keluar</span>
-              </button>
+              {user ? (
+                <>
+                  <span className="max-w-[160px] truncate text-white/75">
+                    {user.displayName || user.email}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex min-h-[36px] items-center gap-1 text-rose-200 transition hover:text-rose-100 whitespace-nowrap"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Keluar</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="text-white/65">Mode Tamu</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestMode(false);
+                      setAdminLoginMode(false);
+                    }}
+                    className="inline-flex min-h-[36px] items-center gap-1 font-medium text-cyan-200 transition hover:text-white whitespace-nowrap"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>Masuk Google</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </footer>

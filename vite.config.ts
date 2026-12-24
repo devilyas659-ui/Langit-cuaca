@@ -22,6 +22,7 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
+          lang: 'id',
           name: 'Langit — Cuaca & Jam Digital',
           short_name: 'Langit',
           description:

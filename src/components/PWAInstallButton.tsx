@@ -116,6 +116,9 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
                       Konfirmasi <Smartphone className="inline h-3.5 w-3.5 text-emerald-300" /> — aplikasi berjalan layar penuh seperti APK asli!
                     </span>
                   </li>
+                  <li className="pt-1 text-xs text-amber-200/90">
+                    Catatan: kalau dibuka dari dalam WhatsApp atau aplikasi lain, ketuk <strong>⋮ → Buka di Chrome</strong> dulu supaya tombol <strong>Instal aplikasi</strong> muncul.
+                  </li>
                 </ol>
               )}
 

@@ -154,7 +154,7 @@ service cloud.firestore {
         && (
           // Action: owner updates own preferences/lastSeenAt (cannot modify isBlocked)
           (isOwner(userId)
-            && (!('lastSeenAt' in incoming()) || incoming().lastSeenAt == request.time)
+            && (!incoming().diff(existing()).affectedKeys().hasAny(['lastSeenAt']) || incoming().lastSeenAt == request.time)
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'selectedCityId',
               'clockFont', 'clockTint', 'clockGlass',
