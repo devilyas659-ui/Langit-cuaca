@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowRight,
   Calendar,
   CloudRain,
   Droplets,
@@ -18,9 +20,10 @@ import {
 
 interface Outlook2027ViewProps {
   city: CityLocation;
+  onOpenNataru?: () => void;
 }
 
-export function Outlook2027View({ city }: Outlook2027ViewProps) {
+export function Outlook2027View({ city, onOpenNataru }: Outlook2027ViewProps) {
   const [selectedSeasonIdx, setSelectedSeasonIdx] = useState(
     NOAA_2027_LA_NINA_OUTLOOK.length - 1
   );
@@ -57,6 +60,22 @@ export function Outlook2027View({ city }: Outlook2027ViewProps) {
 
   return (
     <div className="space-y-6">
+      {onOpenNataru && (
+        <button
+          type="button"
+          onClick={onOpenNataru}
+          className="ios-glass group flex w-full items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-500/12 px-5 py-3.5 text-left transition hover:bg-amber-500/18"
+        >
+          <span className="flex items-center gap-2.5 text-xs font-medium text-amber-100">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+            <span>Waspada Perjalanan Nataru 2026/2027 & Hitung Mundur Tahun Baru</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-white whitespace-nowrap shrink-0">
+            <span>Buka</span>
+            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+          </span>
+        </button>
+      )}
       {/* Hero Summary answering all 3 questions immediately */}
       <section className="ios-glass rounded-3xl p-6 sm:p-8">
         <div className="max-w-3xl">

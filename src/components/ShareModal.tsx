@@ -3,6 +3,7 @@ import { Check, Copy, Link2, MessageCircle, Share2, X } from 'lucide-react';
 import type { CityLocation, RainCountdownInfo, WeatherDataset } from '../types/weather';
 
 const CREATOR_NAME = 'devafanky';
+const PUBLIC_APP_URL = 'https://6b2a28b91668d91749510bfe--precious-buttercream-49c9be.netlify.app';
 
 interface ShareModalProps {
   open: boolean;
@@ -23,16 +24,7 @@ export function ShareModal({
 
   if (!open) return null;
 
-  const isDevPreview =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname.includes('ais-dev-'));
-
-  const baseUrl =
-    typeof window !== 'undefined' ? window.location.origin : '';
-
-  const shareUrl = `${baseUrl}/?oleh=${CREATOR_NAME}&kota=${encodeURIComponent(city.id)}`;
+  const shareUrl = `${PUBLIC_APP_URL}/?oleh=${CREATOR_NAME}&kota=${encodeURIComponent(city.id)}`;
 
   const tempText = weather ? `${Math.round(weather.current.temperature)}°C` : '';
   const rainText = countdown ? countdown.headline : 'Cek prediksi hujan akurat';
@@ -155,12 +147,6 @@ export function ShareModal({
               <span>Bagikan</span>
             </button>
           </div>
-
-          {isDevPreview && (
-            <p className="mt-3.5 rounded-xl bg-amber-400/10 border border-amber-300/25 px-3 py-2 text-[11px] leading-relaxed text-amber-100">
-              Ini masih tautan pratinjau. Klik <strong>Publish</strong> di AI Studio dulu agar link publik bisa dibuka oleh orang lain tanpa error 404.
-            </p>
-          )}
 
           <p className="mt-4 text-center text-[11px] text-white/50">
             Dibuat & dibagikan oleh {CREATOR_NAME}

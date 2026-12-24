@@ -25,21 +25,41 @@ export interface HydratedUserData {
   clockSettings?: Partial<ClockSettings>;
   cities?: CityLocation[];
   alarms?: AlarmItem[];
+  isBlocked?: boolean;
+  isNewUser?: boolean;
+  signupClosed?: boolean;
 }
 
 export async function ensureUserProfile(
   user: User,
-  defaults: { selectedCityId: string; clockSettings: ClockSettings }
+  defaults: {
+    selectedCityId: string;
+    clockSettings: ClockSettings;
+    allowNewSignups?: boolean;
+    isAdmin?: boolean;
+  }
 ): Promise<HydratedUserData> {
   const profilePath = `users/${user.uid}`;
   const profileRef = doc(db, 'users', user.uid);
 
   let existingData: Record<string, unknown> | null = null;
+  let isNewUser = false;
   try {
     const snap = await getDoc(profileRef);
     if (snap.exists()) {
       existingData = snap.data() as Record<string, unknown>;
+      // Record lightweight sign-in presence timestamp
+      if (!Boolean(existingData.isBlocked)) {
+        await updateDoc(profileRef, {
+          lastSeenAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
     } else {
+      if (defaults.allowNewSignups === false && !defaults.isAdmin) {
+        return { signupClosed: true };
+      }
+      isNewUser = true;
       await setDoc(profileRef, {
         ownerId: user.uid,
         displayName: (user.displayName || 'Pengguna Langit').slice(0, 100),
@@ -56,12 +76,18 @@ export async function ensureUserProfile(
           100,
           Math.max(35, Math.round(defaults.clockSettings.standByBrightness ?? 100))
         ),
+        isBlocked: false,
+        lastSeenAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, profilePath);
+  }
+
+  if (Boolean(existingData?.isBlocked) && !defaults.isAdmin) {
+    return { isBlocked: true };
   }
 
   let cities: CityLocation[] | undefined;
@@ -152,6 +178,8 @@ export async function ensureUserProfile(
     clockSettings: hydratedSettings,
     cities,
     alarms,
+    isBlocked: Boolean(existingData?.isBlocked),
+    isNewUser,
   };
 }
 

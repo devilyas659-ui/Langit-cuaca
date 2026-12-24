@@ -6,7 +6,17 @@ import { formatClockParts, formatCityDate } from '../utils/weatherCodes';
 import { useNow } from '../hooks/useNow';
 import { PWAInstallButton } from './PWAInstallButton';
 
-export function LoginScreen() {
+interface LoginScreenProps {
+  isAdminMode?: boolean;
+  externalNotice?: string | null;
+  onCancelAdminMode?: () => void;
+}
+
+export function LoginScreen({
+  isAdminMode = false,
+  externalNotice = null,
+  onCancelAdminMode,
+}: LoginScreenProps) {
   const nowEpochMs = useNow();
   const [signingIn, setSigningIn] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -22,12 +32,26 @@ export function LoginScreen() {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      console.error('Google Sign-In error:', code, err);
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setErrorMsg('Login dibatalkan. Silakan coba lagi untuk masuk.');
       } else if (code === 'auth/popup-blocked') {
         setErrorMsg('Popup login diblokir browser. Izinkan popup lalu klik Masuk kembali.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setErrorMsg(
+          `Domain belum diizinkan di Firebase (${host}). Tambahkan domain ini di Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setErrorMsg('Koneksi ke Google/Firebase terputus. Periksa internet lalu coba lagi.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setErrorMsg('Login Google belum diaktifkan di Firebase Authentication.');
       } else {
-        setErrorMsg('Gagal masuk dengan Google. Periksa koneksi lalu coba lagi.');
+        setErrorMsg(
+          code
+            ? `Gagal masuk dengan Google (${code}).`
+            : 'Gagal masuk dengan Google. Periksa koneksi lalu coba lagi.'
+        );
       }
     } finally {
       setSigningIn(false);
@@ -78,10 +102,12 @@ export function LoginScreen() {
           <p className="mt-1 text-xs text-white/65">{dateText}</p>
 
           <h1 className="animate-neon-text mt-5 font-display text-3xl font-bold tracking-tight">
-            Masuk ke Langit
+            {isAdminMode ? 'Login Admin Langit' : 'Masuk ke Langit'}
           </h1>
           <p className="mt-2 max-w-xs text-sm leading-relaxed text-white/75">
-            Login aman dengan akun Google untuk menyinkronkan kota favorit, jam digital StandBy, alarm, dan prediksi hujan Anda.
+            {isAdminMode
+              ? 'Masuk dengan akun Google pemilik atau admin terdaftar untuk membuka kontrol penggunaan, pengguna, dan mode standby.'
+              : 'Login aman dengan akun Google untuk menyinkronkan kota favorit, jam digital StandBy, alarm, dan prediksi hujan Anda.'}
           </p>
 
           {/* Compact feature highlights */}
@@ -125,10 +151,23 @@ export function LoginScreen() {
             )}
           </button>
 
-          {errorMsg && (
-            <p className="mt-3 text-xs text-rose-300" role="alert">
-              {errorMsg}
+          {(errorMsg || externalNotice) && (
+            <p
+              className="mt-3 w-full break-words rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs leading-relaxed text-rose-200"
+              role="alert"
+            >
+              {errorMsg || externalNotice}
             </p>
+          )}
+
+          {isAdminMode && onCancelAdminMode && (
+            <button
+              type="button"
+              onClick={onCancelAdminMode}
+              className="mt-3 inline-flex min-h-[38px] items-center justify-center text-xs text-white/65 transition hover:text-white"
+            >
+              Kembali ke layar standby
+            </button>
           )}
 
           <div className="mt-4 flex w-full justify-center">

@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private user preferences and clock settings for Langit.",
+      "description": "Private user preferences, clock settings, and admin-managed access status for Langit.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -43,6 +43,14 @@
         },
         "standByBrightness": {
           "type": "integer"
+        },
+        "isBlocked": {
+          "type": "boolean",
+          "description": "Admin-managed flag to restrict app access."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
         },
         "createdAt": {
           "type": "string",
@@ -96,12 +104,74 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "time", "label", "enabled", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global non-PII app usage controls managed exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 240 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 240 },
+        "allowNewSignups": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "maintenanceMode",
+        "maintenanceMessage",
+        "announcementEnabled",
+        "announcementText",
+        "allowNewSignups",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Delegated administrator record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": { "type": "string", "maxLength": 100 },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "label", "addedBy", "createdAt"]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Immutable usage and admin action audit entry.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "action": {
+          "type": "string",
+          "enum": [
+            "login",
+            "admin_config",
+            "admin_block",
+            "admin_unblock",
+            "admin_announcement",
+            "admin_role"
+          ]
+        },
+        "detail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorName", "action", "detail", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user settings and preferences document."
+      "description": "Private user settings, preferences, and admin-managed block status."
     },
     "/users/{userId}/cities/{cityId}": {
       "schema": { "$ref": "#/entities/SavedCity" },
@@ -110,6 +180,18 @@
     "/users/{userId}/alarms/{alarmId}": {
       "schema": { "$ref": "#/entities/SavedAlarm" },
       "description": "User's private digital clock alarms."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global application usage control settings (single doc 'global')."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Delegated admin UID allowlist managed by admins."
+    },
+    "/usageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Append-only usage and admin audit trail."
     }
   }
 }

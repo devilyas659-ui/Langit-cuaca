@@ -130,7 +130,17 @@ export interface RadarManifest {
 export type ClockFontStyle = 'modern' | 'serif' | 'condensed' | 'mono';
 export type ClockTintStyle = 'ice' | 'sky' | 'amber' | 'mint' | 'coral';
 export type ClockGlassStyle = 'frosted' | 'obsidian' | 'tinted';
-export type AppTab = 'weather' | 'rain' | 'radar' | 'outlook2027' | 'widgets';
+export type AppTab =
+  | 'weather'
+  | 'rain'
+  | 'radar'
+  | 'nataru'
+  | 'outlook2027'
+  | 'widgets'
+  | 'admin';
+
+export type TravelMode = 'mobil' | 'motor' | 'kereta' | 'pesawat' | 'kapal';
+export type TravelRiskLevel = 'aman' | 'waspada' | 'siaga' | 'ekstrem';
 
 export type StandByFace = 'digital' | 'analog' | 'flip' | 'minimal';
 

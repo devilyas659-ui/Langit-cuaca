@@ -1,21 +1,30 @@
 import { useState } from 'react';
-import { Check, Copy, Lock, Share2, Wrench } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Copy, Phone, Share2, ShieldCheck, Wrench } from 'lucide-react';
 import { useNow } from '../hooks/useNow';
 import { formatClockParts } from '../utils/weatherCodes';
+import {
+  formatCountdownParts,
+  INDONESIA_EMERGENCY_CONTACTS,
+  NEW_YEAR_2027_MS,
+} from '../utils/nataruTravel';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export const RELEASE_DATE_ISO = '2026-12-27T00:00:00+07:00';
 const RELEASE_EPOCH_MS = Date.parse(RELEASE_DATE_ISO);
 const CREATOR_NAME = 'devafanky';
+const PUBLIC_APP_URL = 'https://6b2a28b91668d91749510bfe--precious-buttercream-49c9be.netlify.app';
 
 interface MaintenanceScreenProps {
   onOwnerPreview: () => void;
+  customMessage?: string;
 }
 
-export function MaintenanceScreen({ onOwnerPreview }: MaintenanceScreenProps) {
+export function MaintenanceScreen({ onOwnerPreview, customMessage }: MaintenanceScreenProps) {
   const nowEpochMs = useNow();
   const [copied, setCopied] = useState(false);
+  const [showEmergency, setShowEmergency] = useState(false);
 
+  const nyCountdown = formatCountdownParts(NEW_YEAR_2027_MS, nowEpochMs);
   const diffSec = Math.max(0, Math.floor((RELEASE_EPOCH_MS - nowEpochMs) / 1000));
   const days = Math.floor(diffSec / 86400);
   const hours = Math.floor((diffSec % 86400) / 3600);
@@ -25,10 +34,7 @@ export function MaintenanceScreen({ onOwnerPreview }: MaintenanceScreenProps) {
 
   const jakartaNow = formatClockParts(nowEpochMs, 'Asia/Jakarta', true);
 
-  const shareUrl =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/?oleh=${CREATOR_NAME}`
-      : '';
+  const shareUrl = `${PUBLIC_APP_URL}/?oleh=${CREATOR_NAME}`;
 
   const handleCopy = async () => {
     if (!shareUrl) return;
@@ -117,9 +123,15 @@ export function MaintenanceScreen({ onOwnerPreview }: MaintenanceScreenProps) {
           </h1>
 
           <p className="mt-3 max-w-md text-sm leading-relaxed text-white/75">
-            Aplikasi <strong className="text-white">Langit</strong> sementara dalam mode{' '}
-            <strong className="text-cyan-200">standby / off</strong> untuk perbaikan dan penyempurnaan server. Rilis resmi dijadwalkan pada{' '}
-            <strong className="text-amber-200">27 Desember 2026</strong>.
+            {customMessage?.trim() ? (
+              customMessage
+            ) : (
+              <>
+                Aplikasi <strong className="text-white">Langit</strong> sementara dalam mode{' '}
+                <strong className="text-cyan-200">standby / off</strong> untuk perbaikan dan penyempurnaan server. Rilis resmi dijadwalkan pada{' '}
+                <strong className="text-amber-200">27 Desember 2026</strong>.
+              </>
+            )}
           </p>
 
           {/* Maintenance notice row (unboxed) */}
@@ -148,6 +160,57 @@ export function MaintenanceScreen({ onOwnerPreview }: MaintenanceScreenProps) {
           <p className="mt-3 text-xs text-white/55">
             Hitung mundur menuju rilis 27 Desember 2026 · 00:00 WIB
           </p>
+
+          {/* Compact Nataru & New Year 2027 travel caution strip */}
+          <div className="mt-6 w-full rounded-2xl border border-amber-300/25 bg-amber-500/10 p-4 text-left">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-amber-100">
+                  Waspada Perjalanan Nataru & Tahun Baru 2027
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-white/75">
+                  Hati-hati di perjalanan saat puncak musim hujan (Des 2026–Jan 2027). Cek kondisi rem/wiper, sediakan jas hujan, dan hindari berteduh di bawah pohon saat petir.
+                </p>
+                <p className="mt-1.5 text-[11px] font-medium text-amber-200 tabular-nums">
+                  {nyCountdown.done
+                    ? 'Selamat Tahun Baru 2027!'
+                    : `Menuju Tahun Baru 2027: ${nyCountdown.days}h ${nyCountdown.hours}j ${nyCountdown.minutes}m ${nyCountdown.seconds}d`}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowEmergency((v) => !v)}
+              className="mt-3 inline-flex min-h-[36px] w-full items-center justify-between rounded-xl bg-white/8 px-3 text-[11px] font-medium text-white/90 transition hover:bg-white/14"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5 text-rose-200" />
+                <span>Nomor Darurat Indonesia (112, 14080, 110)</span>
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition ${showEmergency ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {showEmergency && (
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                {INDONESIA_EMERGENCY_CONTACTS.map((c) => (
+                  <a
+                    key={c.number}
+                    href={`tel:${c.number}`}
+                    className="flex min-h-[40px] items-center justify-between rounded-xl bg-white/6 px-2.5 py-1.5 text-[11px] text-white/85 transition hover:bg-white/14"
+                  >
+                    <span className="truncate pr-1">{c.label.split(' ')[0]}</span>
+                    <span className="font-mono font-semibold text-rose-200 tabular-nums">
+                      {c.number}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Action buttons */}
           <div className="mt-6 flex w-full flex-wrap items-center justify-center gap-2.5">
@@ -189,10 +252,10 @@ export function MaintenanceScreen({ onOwnerPreview }: MaintenanceScreenProps) {
             <button
               type="button"
               onClick={onOwnerPreview}
-              className="inline-flex min-h-[32px] items-center gap-1.5 text-white/50 transition hover:text-cyan-200"
+              className="inline-flex min-h-[36px] items-center gap-1.5 font-medium text-cyan-200/80 transition hover:text-cyan-100"
             >
-              <Lock className="h-3 w-3" />
-              <span>Pratinjau Pengembang</span>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Login Admin</span>
             </button>
           </div>
         </div>

@@ -11,14 +11,19 @@ import {
   LogOut,
   MapPin,
   Maximize2,
+  Megaphone,
   Radar,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import type {
   AlarmItem,
   AppTab,
   CityLocation,
   ClockSettings,
+  TravelMode,
   WeatherDataset,
 } from './types/weather';
 import {
@@ -44,12 +49,21 @@ import {
   saveUserPreferences,
   toggleUserAlarmRemote,
 } from './services/userSync';
+import {
+  checkIsAdminUser,
+  DEFAULT_APP_CONFIG,
+  logUsageEvent,
+  subscribeAppConfig,
+  type AppConfig,
+} from './services/adminService';
 import { useNow } from './hooks/useNow';
 import { AtmosphericSky } from './components/AtmosphericSky';
 import { WeatherOverview } from './components/WeatherOverview';
 import { RainDetailView } from './components/RainDetailView';
 import { RadarView } from './components/RadarView';
 import { Outlook2027View } from './components/Outlook2027View';
+import { NataruTravelView } from './components/NataruTravelView';
+import { AdminDashboardView } from './components/AdminDashboardView';
 import { ClockWidgetStudio } from './components/ClockWidgetStudio';
 import { CityPickerModal } from './components/CityPickerModal';
 import { StandByModeModal } from './components/StandByModeModal';
@@ -71,6 +85,7 @@ const STORAGE_CITIES_KEY = 'langit_saved_cities_v1';
 const STORAGE_SELECTED_KEY = 'langit_selected_city_v1';
 const STORAGE_CLOCK_KEY = 'langit_clock_settings_v1';
 const STORAGE_ALARMS_KEY = 'langit_alarms_v1';
+const STORAGE_TRAVEL_MODE_KEY = 'langit_travel_mode_v1';
 
 const DEFAULT_CLOCK_SETTINGS: ClockSettings = {
   font: 'modern',
@@ -135,9 +150,18 @@ export default function App() {
 
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminReady, setAdminReady] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [adminLoginMode, setAdminLoginMode] = useState(false);
+  const [appConfig, setAppConfig] = useState<AppConfig>(DEFAULT_APP_CONFIG);
+  const [hasRemoteConfig, setHasRemoteConfig] = useState(false);
+  const [dismissedAnnouncement, setDismissedAnnouncement] = useState<string>('');
   const [bootSplashDone, setBootSplashDone] = useState(false);
   const [ownerPreview, setOwnerPreview] = useState(false);
   const cloudHydratedRef = useRef(false);
+  const loggedLoginForUidRef = useRef<string | null>(null);
 
   const [savedCities, setSavedCities] = useState<CityLocation[]>(loadSavedCities);
   const [selectedCityId, setSelectedCityId] = useState<string>(() => {
@@ -168,6 +192,17 @@ export default function App() {
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
   const [alarms, setAlarms] = useState<AlarmItem[]>(loadAlarms);
+  const [travelMode, setTravelMode] = useState<TravelMode>(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_TRAVEL_MODE_KEY) as TravelMode | null;
+      if (saved && ['mobil', 'motor', 'kereta', 'pesawat', 'kapal'].includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'mobil';
+  });
   const [ringingAlarm, setRingingAlarm] = useState<AlarmItem | null>(null);
   const [lastTriggeredKey, setLastTriggeredKey] = useState<string>('');
 
@@ -212,34 +247,75 @@ export default function App() {
     }
   }, [alarms]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_TRAVEL_MODE_KEY, travelMode);
+    } catch {
+      // ignore
+    }
+  }, [travelMode]);
+
   // Smooth animated boot splash (~1.2s) for lively entrance
   useEffect(() => {
     const t = window.setTimeout(() => setBootSplashDone(true), 1200);
     return () => window.clearTimeout(t);
   }, []);
 
-  // Firebase Auth readiness gate
+  // Subscribe to global non-PII app usage controls (/appConfig/global)
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
-      setUser(fbUser);
-      setAuthReady(true);
-      if (!fbUser) {
-        cloudHydratedRef.current = false;
-      }
+    const unsub = subscribeAppConfig((cfg, existsRemote) => {
+      setAppConfig(cfg);
+      setHasRemoteConfig(existsRemote);
     });
     return unsub;
   }, []);
 
-  // Hydrate cloud preferences, cities, and alarms once authenticated
+  // Firebase Auth readiness gate + RBAC admin verification
   useEffect(() => {
-    if (!authReady || !user) return;
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      setUser(fbUser);
+      if (!fbUser) {
+        setIsAdmin(false);
+        setIsBlocked(false);
+        setAdminReady(true);
+        cloudHydratedRef.current = false;
+        loggedLoginForUidRef.current = null;
+        setAuthReady(true);
+        return;
+      }
+      setAdminReady(false);
+      const adminFlag = await checkIsAdminUser(fbUser);
+      setIsAdmin(adminFlag);
+      setAdminReady(true);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  // Hydrate cloud preferences, cities, alarms, block status, and login log
+  useEffect(() => {
+    if (!authReady || !adminReady || !user) return;
     let cancelled = false;
     ensureUserProfile(user, {
       selectedCityId: selectedCity.id,
       clockSettings,
+      allowNewSignups: hasRemoteConfig ? appConfig.allowNewSignups : true,
+      isAdmin,
     })
       .then((hydrated) => {
         if (cancelled) return;
+        if (hydrated.signupClosed) {
+          setAuthNotice('Pendaftaran pengguna baru sedang ditutup sementara oleh admin.');
+          signOut(auth).catch(() => {});
+          return;
+        }
+        if (hydrated.isBlocked) {
+          setIsBlocked(true);
+          cloudHydratedRef.current = true;
+          return;
+        }
+        setIsBlocked(false);
+        setAuthNotice(null);
         if (hydrated.cities && hydrated.cities.length > 0) {
           setSavedCities(hydrated.cities);
         }
@@ -258,6 +334,14 @@ export default function App() {
           }));
         }
         cloudHydratedRef.current = true;
+        if (loggedLoginForUidRef.current !== user.uid) {
+          loggedLoginForUidRef.current = user.uid;
+          logUsageEvent(
+            user,
+            'login',
+            `${isAdmin ? 'Admin masuk' : hydrated.isNewUser ? 'Pengguna baru masuk' : 'Pengguna masuk'} (${selectedCity.name})`
+          ).catch(() => {});
+        }
       })
       .catch(() => {
         cloudHydratedRef.current = true;
@@ -265,7 +349,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, user?.uid]);
+  }, [authReady, adminReady, user?.uid, isAdmin, hasRemoteConfig, appConfig.allowNewSignups]);
 
   // Debounced sync of user preferences (clock settings + selected city) to Firestore
   useEffect(() => {
@@ -476,11 +560,11 @@ export default function App() {
   };
 
   // Animated splash loader while initializing auth & entrance
-  if (!authReady || !bootSplashDone) {
+  if (!authReady || !bootSplashDone || (user && !adminReady)) {
     return (
       <SplashLoader
         message={
-          !authReady
+          !authReady || (user && !adminReady)
             ? 'Memverifikasi keamanan akun...'
             : 'Menyiapkan cuaca & efek neon...'
         }
@@ -488,15 +572,82 @@ export default function App() {
     );
   }
 
-  // Standby / Maintenance mode until 27 Desember 2026 00:00 WIB
-  if (MAINTENANCE_MODE && nowEpochMs < RELEASE_EPOCH_MS && !ownerPreview) {
-    return <MaintenanceScreen onOwnerPreview={() => setOwnerPreview(true)} />;
+  const effectiveMaintenance = hasRemoteConfig
+    ? appConfig.maintenanceMode
+    : MAINTENANCE_MODE && nowEpochMs < RELEASE_EPOCH_MS;
+
+  // Blocked user gate (enforced for non-admin accounts)
+  if (user && isBlocked && !isAdmin) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#050816] px-4 text-center text-white">
+        <div className="ios-glass w-full max-w-md rounded-3xl border border-rose-400/30 p-8">
+          <ShieldAlert className="mx-auto h-12 w-12 text-rose-300" />
+          <h1 className="mt-4 font-display text-2xl font-semibold text-white">
+            Akses Dibatasi
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-white/75">
+            Akun Anda saat ini dinonaktifkan sementara oleh admin Langit. Silakan hubungi pengelola jika ini adalah kekeliruan.
+          </p>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-5 text-xs font-semibold text-slate-900 transition hover:bg-white/90"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Keluar Akun</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Standby / Maintenance mode (remotely controlled by Admin via Firestore appConfig/global)
+  if (effectiveMaintenance && !isAdmin && !ownerPreview) {
+    return (
+      <MaintenanceScreen
+        customMessage={hasRemoteConfig ? appConfig.maintenanceMessage : undefined}
+        onOwnerPreview={() => {
+          setOwnerPreview(true);
+          setAdminLoginMode(true);
+        }}
+      />
+    );
   }
 
   // Secure Google login gate
   if (!user) {
-    return <LoginScreen />;
+    return (
+      <LoginScreen
+        isAdminMode={adminLoginMode}
+        externalNotice={authNotice}
+        onCancelAdminMode={() => {
+          setAdminLoginMode(false);
+          setOwnerPreview(false);
+          setAuthNotice(null);
+        }}
+      />
+    );
   }
+
+  // If non-admin tried entering via Admin Login during maintenance, show clear notice
+  if (effectiveMaintenance && !isAdmin && adminLoginMode) {
+    return (
+      <LoginScreen
+        isAdminMode={true}
+        externalNotice="Akun Google ini bukan akun admin terdaftar. Silakan masuk dengan akun pemilik untuk membuka kontrol server."
+        onCancelAdminMode={() => {
+          setAdminLoginMode(false);
+          setOwnerPreview(false);
+          signOut(auth).catch(() => {});
+        }}
+      />
+    );
+  }
+
+  const showAnnouncement =
+    appConfig.announcementEnabled &&
+    appConfig.announcementText.trim().length > 0 &&
+    dismissedAnnouncement !== appConfig.announcementText.trim();
 
   return (
     <div className="relative min-h-screen text-white">
@@ -571,7 +722,30 @@ export default function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 pb-24 pt-5 sm:px-6 sm:pt-7 md:pb-12 lg:px-8">
-        {loading && !weather ? (
+        {showAnnouncement && (
+          <div className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-cyan-300/30 bg-cyan-500/14 px-4 py-3 text-xs text-cyan-50 backdrop-blur-xl">
+            <div className="flex items-start gap-2.5">
+              <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+              <p className="leading-relaxed">{appConfig.announcementText}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDismissedAnnouncement(appConfig.announcementText.trim())}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white/65 transition hover:bg-white/10 hover:text-white"
+              aria-label="Tutup pengumuman"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'admin' && isAdmin ? (
+          <AdminDashboardView
+            currentUser={user}
+            appConfig={appConfig}
+            onBackToApp={() => setActiveTab('weather')}
+          />
+        ) : loading && !weather ? (
           <div className="ios-glass flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-3xl">
             <Loader2 className="h-8 w-8 animate-spin text-sky-200" />
             <p className="text-sm text-white/80">
@@ -598,10 +772,12 @@ export default function App() {
                 countdown={countdown}
                 clockSettings={clockSettings}
                 nowEpochMs={nowEpochMs}
+                travelMode={travelMode}
                 onOpenCityPicker={() => setCityPickerOpen(true)}
                 onOpenRainView={() => setActiveTab('rain')}
                 onOpenWidgetsView={() => setActiveTab('widgets')}
                 onOpenOutlook2027={() => setActiveTab('outlook2027')}
+                onOpenNataruView={() => setActiveTab('nataru')}
               />
             )}
 
@@ -622,8 +798,28 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'nataru' && (
+              <NataruTravelView
+                data={weather}
+                savedCities={savedCities}
+                nowEpochMs={nowEpochMs}
+                use24Hour={clockSettings.use24Hour}
+                travelMode={travelMode}
+                onChangeTravelMode={setTravelMode}
+                onSelectCity={(city) => {
+                  setSelectedCityId(city.id);
+                  setActiveTab('weather');
+                }}
+                onBackToWeather={() => setActiveTab('weather')}
+                onOpenOutlook2027={() => setActiveTab('outlook2027')}
+              />
+            )}
+
             {activeTab === 'outlook2027' && (
-              <Outlook2027View city={weather.city} />
+              <Outlook2027View
+                city={weather.city}
+                onOpenNataru={() => setActiveTab('nataru')}
+              />
             )}
 
             {activeTab === 'widgets' && (
@@ -657,6 +853,16 @@ export default function App() {
             <span>Open-Meteo · RainViewer</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('admin')}
+                className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-amber-200 transition hover:text-amber-100 whitespace-nowrap"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Panel Admin</span>
+              </button>
+            )}
             <PWAInstallButton compact />
             <button
               type="button"

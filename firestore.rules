@@ -32,6 +32,14 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Verified bootstrapped owner email or delegated UID in /admins/{uid}
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'devaindraa29@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['ownerId', 'displayName', 'selectedCityId', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
@@ -39,9 +47,10 @@ service cloud.firestore {
           'clockFont', 'clockTint', 'clockGlass',
           'use24Hour', 'showSeconds', 'useCityTimezone',
           'nightRedMode', 'standByFace', 'standByBrightness',
+          'isBlocked', 'lastSeenAt',
           'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.ownerId is string && data.ownerId == userId
         && data.displayName is string && data.displayName.size() <= 100
         && data.selectedCityId is string && data.selectedCityId.size() <= 128
         && (!('clockFont' in data) || (data.clockFont is string && data.clockFont in ['modern', 'serif', 'condensed', 'mono']))
@@ -53,6 +62,8 @@ service cloud.firestore {
         && (!('nightRedMode' in data) || data.nightRedMode is bool)
         && (!('standByFace' in data) || (data.standByFace is string && data.standByFace in ['digital', 'analog', 'flip', 'minimal']))
         && (!('standByBrightness' in data) || (data.standByBrightness is int && data.standByBrightness >= 35 && data.standByBrightness <= 100))
+        && (!('isBlocked' in data) || data.isBlocked is bool)
+        && (!('lastSeenAt' in data) || data.lastSeenAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -81,34 +92,83 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // Private user profile & preferences
+    function isValidAppConfig(data) {
+      return data.keys().hasAll([
+          'maintenanceMode', 'maintenanceMessage',
+          'announcementEnabled', 'announcementText',
+          'allowNewSignups', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'maintenanceMode', 'maintenanceMessage',
+          'announcementEnabled', 'announcementText',
+          'allowNewSignups', 'updatedBy', 'updatedAt'
+        ])
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 240
+        && data.announcementEnabled is bool
+        && data.announcementText is string && data.announcementText.size() <= 240
+        && data.allowNewSignups is bool
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminEntry(data, adminUid) {
+      return data.keys().hasAll(['uid', 'label', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'label', 'addedBy', 'createdAt'])
+        && data.uid is string && data.uid == adminUid && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
+        && data.addedBy is string && data.addedBy == request.auth.uid && data.addedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsageLog(data) {
+      return data.keys().hasAll(['actorId', 'actorName', 'action', 'detail', 'createdAt'])
+        && data.keys().hasOnly(['actorId', 'actorName', 'action', 'detail', 'createdAt'])
+        && data.actorId is string && data.actorId == request.auth.uid && data.actorId.size() <= 128
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100
+        && data.action is string && data.action in ['login', 'admin_config', 'admin_block', 'admin_unblock', 'admin_announcement', 'admin_role']
+        && data.detail is string && data.detail.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // Private user profile & preferences (owner reads/edits prefs; admin reads list & toggles isBlocked)
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
 
       allow create: if isValidId(userId)
         && isVerified()
         && isOwner(userId)
         && isValidUserProfile(incoming(), userId)
+        && (!('isBlocked' in incoming()) || incoming().isBlocked == false)
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (!('lastSeenAt' in incoming()) || incoming().lastSeenAt == request.time);
 
       allow update: if isValidId(userId)
         && isVerified()
-        && isOwner(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'selectedCityId',
-          'clockFont', 'clockTint', 'clockGlass',
-          'use24Hour', 'showSeconds', 'useCityTimezone',
-          'nightRedMode', 'standByFace', 'standByBrightness',
-          'updatedAt'
-        ]);
+        && (
+          // Action: owner updates own preferences/lastSeenAt (cannot modify isBlocked)
+          (isOwner(userId)
+            && (!('lastSeenAt' in incoming()) || incoming().lastSeenAt == request.time)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'selectedCityId',
+              'clockFont', 'clockTint', 'clockGlass',
+              'use24Hour', 'showSeconds', 'useCityTimezone',
+              'nightRedMode', 'standByFace', 'standByBrightness',
+              'lastSeenAt', 'updatedAt'
+            ]))
+          ||
+          // Action: admin blocks or unblocks user
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isBlocked', 'updatedAt']))
+        );
 
-      allow delete: if isValidId(userId) && isOwner(userId);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
       // Saved weather cities subcollection (strict owner isolation)
       match /cities/{cityId} {
@@ -153,6 +213,41 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId) && isValidId(alarmId) && isOwner(userId);
       }
+    }
+
+    // Global non-PII app usage controls (readable for maintenance/signup gates; writable only by admin)
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'global';
+      allow list: if false;
+      allow create, update: if isValidId(configId)
+        && configId == 'global'
+        && isValidAppConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    // Delegated admin UID allowlist
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isValidAdminEntry(incoming(), adminUid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Append-only usage & admin audit log
+    match /usageLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isVerified()
+        && isValidUsageLog(incoming())
+        && incoming().createdAt == request.time
+        && (incoming().action == 'login' || isAdmin());
+      allow update, delete: if false;
     }
   }
 }

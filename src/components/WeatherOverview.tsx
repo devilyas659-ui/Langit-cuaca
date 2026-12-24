@@ -15,6 +15,7 @@ import {
 import type {
   ClockSettings,
   RainCountdownInfo,
+  TravelMode,
   WeatherDataset,
 } from '../types/weather';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../utils/weatherCodes';
 import { getNextTwoHourSlots } from '../services/weatherApi';
 import { RainCountdownCard } from './RainCountdownCard';
+import { NataruSpotlightCard } from './NataruSpotlightCard';
 import { WeatherGlyph } from './WeatherGlyph';
 
 interface WeatherOverviewProps {
@@ -36,10 +38,12 @@ interface WeatherOverviewProps {
   countdown: RainCountdownInfo;
   clockSettings: ClockSettings;
   nowEpochMs: number;
+  travelMode: TravelMode;
   onOpenCityPicker: () => void;
   onOpenRainView: () => void;
   onOpenWidgetsView: () => void;
   onOpenOutlook2027: () => void;
+  onOpenNataruView: () => void;
 }
 
 const FONT_CLASS_MAP: Record<ClockSettings['font'], string> = {
@@ -62,10 +66,12 @@ export function WeatherOverview({
   countdown,
   clockSettings,
   nowEpochMs,
+  travelMode,
   onOpenCityPicker,
   onOpenRainView,
   onOpenWidgetsView,
   onOpenOutlook2027,
+  onOpenNataruView,
 }: WeatherOverviewProps) {
   const { current, hourly, daily, airQuality, city, timezone } = data;
   const info = getWeatherInfo(current.weatherCode);
@@ -243,6 +249,14 @@ export function WeatherOverview({
           />
         </div>
       </div>
+
+      {/* Live Nataru & New Year 2027 Travel Alert Spotlight */}
+      <NataruSpotlightCard
+        data={data}
+        nowEpochMs={nowEpochMs}
+        travelMode={travelMode}
+        onOpenNataruView={onOpenNataruView}
+      />
 
       {/* 24-Hour Horizontal Forecast (iOS Weather strip) */}
       <section className="ios-glass rounded-3xl p-5 sm:p-6">
