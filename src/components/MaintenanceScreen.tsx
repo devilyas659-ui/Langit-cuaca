@@ -12,7 +12,23 @@ import { PWAInstallButton } from './PWAInstallButton';
 export const RELEASE_DATE_ISO = '2026-12-27T00:00:00+07:00';
 const RELEASE_EPOCH_MS = Date.parse(RELEASE_DATE_ISO);
 const CREATOR_NAME = 'devafanky';
-const PUBLIC_APP_URL = 'https://precious-buttercream-49c9be.netlify.app';
+const DEFAULT_PUBLIC_URL = 'https://devilyas659-ui.github.io/Langit-cuaca';
+
+function getShareBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isInternal =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.includes('ais-dev-') ||
+      host.includes('ais-pre-');
+    if (!isInternal) {
+      const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+      return `${window.location.origin}${basePath}`;
+    }
+  }
+  return DEFAULT_PUBLIC_URL;
+}
 
 interface MaintenanceScreenProps {
   onOwnerPreview: () => void;
@@ -34,7 +50,7 @@ export function MaintenanceScreen({ onOwnerPreview, customMessage }: Maintenance
 
   const jakartaNow = formatClockParts(nowEpochMs, 'Asia/Jakarta', true);
 
-  const shareUrl = `${PUBLIC_APP_URL}/?oleh=${CREATOR_NAME}`;
+  const shareUrl = `${getShareBaseUrl()}/?oleh=${CREATOR_NAME}`;
 
   const handleCopy = async () => {
     if (!shareUrl) return;
@@ -107,7 +123,7 @@ export function MaintenanceScreen({ onOwnerPreview, customMessage }: Maintenance
           {/* App Logo */}
           <div className="animate-float relative h-24 w-24 overflow-hidden rounded-3xl border border-cyan-200/35 bg-[#081125] shadow-[0_0_38px_rgba(56,189,248,0.5)]">
             <img
-              src="/icon-logo.png"
+              src={`${import.meta.env.BASE_URL}icon-logo.png`}
               alt="Logo Langit"
               className="h-full w-full object-cover"
             />

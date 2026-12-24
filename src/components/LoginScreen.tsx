@@ -103,7 +103,7 @@ export function LoginScreen({
           {/* Live Neon Floating App Logo */}
           <div className="animate-float relative h-24 w-24 overflow-hidden rounded-3xl border border-cyan-200/35 bg-[#081125] shadow-[0_0_38px_rgba(56,189,248,0.5)]">
             <img
-              src="/icon-logo.png"
+              src={`${import.meta.env.BASE_URL}icon-logo.png`}
               alt="Logo Langit"
               className="h-full w-full object-cover"
             />

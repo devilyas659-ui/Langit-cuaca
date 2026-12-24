@@ -3,7 +3,23 @@ import { Check, Copy, Link2, MessageCircle, Share2, X } from 'lucide-react';
 import type { CityLocation, RainCountdownInfo, WeatherDataset } from '../types/weather';
 
 const CREATOR_NAME = 'devafanky';
-const PUBLIC_APP_URL = 'https://precious-buttercream-49c9be.netlify.app';
+const DEFAULT_PUBLIC_URL = 'https://devilyas659-ui.github.io/Langit-cuaca';
+
+function getShareBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isInternal =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.includes('ais-dev-') ||
+      host.includes('ais-pre-');
+    if (!isInternal) {
+      const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+      return `${window.location.origin}${basePath}`;
+    }
+  }
+  return DEFAULT_PUBLIC_URL;
+}
 
 interface ShareModalProps {
   open: boolean;
@@ -24,7 +40,7 @@ export function ShareModal({
 
   if (!open) return null;
 
-  const shareUrl = `${PUBLIC_APP_URL}/?oleh=${CREATOR_NAME}&kota=${encodeURIComponent(city.id)}`;
+  const shareUrl = `${getShareBaseUrl()}/?oleh=${CREATOR_NAME}&kota=${encodeURIComponent(city.id)}`;
 
   const tempText = weather ? `${Math.round(weather.current.temperature)}°C` : '';
   const rainText = countdown ? countdown.headline : 'Cek prediksi hujan akurat';

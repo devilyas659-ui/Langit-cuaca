@@ -46,7 +46,7 @@ export function SplashLoader({ message = 'Menyiapkan cuaca & jam digital...' }: 
         />
         <div className="animate-float flex h-20 w-20 items-center justify-center overflow-hidden rounded-3xl border border-cyan-200/35 bg-[#081125] shadow-[0_0_32px_rgba(34,211,238,0.5)]">
           <img
-            src="/icon-logo.png"
+            src={`${import.meta.env.BASE_URL}icon-logo.png`}
             alt="Logo Langit"
             className="h-full w-full object-cover"
           />

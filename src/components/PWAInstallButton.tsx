@@ -53,7 +53,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <img
-                    src="/icon-logo.png"
+                    src={`${import.meta.env.BASE_URL}icon-logo.png`}
                     alt="Logo Langit"
                     className="h-12 w-12 rounded-2xl border border-white/15 object-cover shadow-lg"
                   />
