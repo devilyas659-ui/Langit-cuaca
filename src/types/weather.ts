@@ -123,8 +123,10 @@ export interface RadarFrame {
 
 export interface RadarManifest {
   host: string;
+  generated?: number; // unix seconds
   past: RadarFrame[];
   nowcast: RadarFrame[];
+  satellite?: RadarFrame[];
 }
 
 export type ClockFontStyle = 'modern' | 'serif' | 'condensed' | 'mono';

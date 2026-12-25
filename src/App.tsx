@@ -792,6 +792,7 @@ export default function App() {
                 travelMode={travelMode}
                 onOpenCityPicker={() => setCityPickerOpen(true)}
                 onOpenRainView={() => setActiveTab('rain')}
+                onOpenRadarView={() => setActiveTab('radar')}
                 onOpenWidgetsView={() => setActiveTab('widgets')}
                 onOpenOutlook2027={() => setActiveTab('outlook2027')}
                 onOpenNataruView={() => setActiveTab('nataru')}
@@ -810,6 +811,8 @@ export default function App() {
             {activeTab === 'radar' && (
               <RadarView
                 city={weather.city}
+                data={weather}
+                nowEpochMs={nowEpochMs}
                 timeZone={weather.timezone}
                 use24Hour={clockSettings.use24Hour}
               />

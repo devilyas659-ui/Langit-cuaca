@@ -299,8 +299,10 @@ export async function fetchRadarManifest(): Promise<RadarManifest> {
   const json = await res.json();
   return {
     host: json.host || 'https://tilecache.rainviewer.com',
+    generated: typeof json.generated === 'number' ? json.generated : undefined,
     past: json.radar?.past ?? [],
     nowcast: json.radar?.nowcast ?? [],
+    satellite: json.satellite?.infrared ?? [],
   };
 }
 

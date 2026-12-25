@@ -5,6 +5,7 @@ import {
   Eye,
   Gauge,
   MapPin,
+  Radar,
   Sun,
   Sunrise,
   Sunset,
@@ -41,6 +42,7 @@ interface WeatherOverviewProps {
   travelMode: TravelMode;
   onOpenCityPicker: () => void;
   onOpenRainView: () => void;
+  onOpenRadarView: () => void;
   onOpenWidgetsView: () => void;
   onOpenOutlook2027: () => void;
   onOpenNataruView: () => void;
@@ -69,6 +71,7 @@ export function WeatherOverview({
   travelMode,
   onOpenCityPicker,
   onOpenRainView,
+  onOpenRadarView,
   onOpenWidgetsView,
   onOpenOutlook2027,
   onOpenNataruView,
@@ -257,6 +260,29 @@ export function WeatherOverview({
         travelMode={travelMode}
         onOpenNataruView={onOpenNataruView}
       />
+
+      {/* Quick Link Strip: Real-Time Radar & 0–2 Hour Nowcasting */}
+      <button
+        type="button"
+        onClick={onOpenRadarView}
+        className="ios-glass group flex w-full flex-wrap items-center justify-between gap-4 rounded-3xl px-5 py-4 text-left transition hover:bg-white/15 sm:px-6"
+      >
+        <div className="flex items-start gap-3.5 sm:items-center">
+          <Radar className="mt-0.5 h-5 w-5 shrink-0 text-sky-200 sm:mt-0" />
+          <div>
+            <p className="font-display text-sm font-semibold text-white">
+              Radar Real-Time & Nowcasting 0–2 Jam
+            </p>
+            <p className="mt-0.5 text-xs text-white/75">
+              Pantau geser peta radar hujan, citra satelit awan, arah angin & prakiraan tiap 15 menit
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-sky-100 whitespace-nowrap shrink-0">
+          Buka radar
+          <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+        </span>
+      </button>
 
       {/* 24-Hour Horizontal Forecast (iOS Weather strip) */}
       <section className="ios-glass rounded-3xl p-5 sm:p-6">
